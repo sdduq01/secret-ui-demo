@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Secret Manager</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles/index.css') }}">
+
+  <meta name="google-client-id" content="{{ google_client_id or '' }}" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</head>
+
+<body class="mode-login">
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <main class="login-container">
+    <img
+      src="{{ url_for('static', filename='assets/images/Konecta_Logo_RGB_White.png') }}"
+      alt="Konecta logo"
+      class="logo"
+    />
+
+    <h1 class="title">Welcome to Secret Manager</h1>
+
+    <!-- LOGIN -->
+    <section id="loginPanel" class="panel panel-active">
+      <div class="auth-card">
+        <div class="divider">Autenticación</div>
+
+        <!-- Form visual (referencia, NO autentica) -->
+        <form id="loginForm" class="form" novalidate>
+          <label for="email" class="label">Email</label>
+          <input type="email" id="email" name="email" class="input" required />
+
+          <label for="passwordLogin" class="label">Password</label>
+          <input type="password" id="passwordLogin" name="passwordLogin" class="input" required />
+
+          <button type="submit" class="primary-button">Login</button>
+        </form>
+
+        <div class="divider center">o</div>
+
+        <div class="google-button-wrapper">
+          <div id="google-button"></div>
+        </div>
+
+        <p id="loginMessage" class="status-message" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <!-- APP -->
+    <section id="appPanel" class="panel">
+      <div class="topbar">
+        <div id="whoami" class="hint"></div>
+        <div class="topbar-actions">
+          <label class="hint" style="display:flex;gap:.5rem;align-items:center;">
+            <input type="checkbox" id="toggleDisabled" />
+            Mostrar deshabilitados
+          </label>
+          <button type="button" id="logoutBtn" class="secondary-button small">Salir</button>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-button active" data-tab="create">Ingresar Registro</button>
+        <button class="tab-button" data-tab="list">Registros</button>
+      </div>
+
+      <!-- Crear/Editar -->
+      <section id="tab-create" class="tab-panel active">
+        <form id="recordForm" class="form" novalidate>
+          <label class="label" for="id">Identificador (llave no numérica)</label>
+          <input class="input" type="text" id="id" name="id" placeholder="ej: mysql_vrm_prod" required />
+
+          <label class="label" for="AAP">AAP</label>
+          <input class="input" type="text" id="AAP" name="AAP" required />
+
+          <label class="label" for="user">User</label>
+          <input class="input" type="text" id="user" name="user" required />
+
+          <label class="label" for="password">Password</label>
+          <input class="input" type="password" id="password" name="password" required />
+
+          <label class="label" for="description">Description</label>
+          <input class="input" type="text" id="description" name="description" />
+
+          <div class="button-row">
+            <button type="submit" class="primary-button">Guardar (nueva versión)</button>
+            <button type="button" id="clearBtn" class="secondary-button">Limpiar</button>
+          </div>
+        </form>
+
+        <p id="statusMessage" class="status-message" aria-live="polite"></p>
+      </section>
+
+      <!-- Listado -->
+      <section id="tab-list" class="tab-panel">
+        <div class="list-header">
+          <div class="divider">Registros (sin mostrar user/password)</div>
+          <button type="button" id="refreshBtn" class="secondary-button small">Refrescar</button>
+        </div>
+
+        <div class="table-wrapper">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>AAP</th>
+                <th>Description</th>
+                <th>Creado por</th>
+                <th>Updated (UTC)</th>
+                <th>Versión</th>
+                <th>Estado</th>
+                <th style="width: 280px;">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="recordsBody"></tbody>
+          </table>
+        </div>
+
+        <p id="listHint" class="hint"></p>
+      </section>
+    </section>
+  </main>
+
+  <!-- Modal Versiones -->
+  <div id="versionsModal" class="modal" aria-hidden="true">
+    <div class="modal-backdrop" data-close="1"></div>
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 id="versionsTitle" class="modal-title">Versiones</h3>
+        <button type="button" id="closeVersionsBtn" class="secondary-button small">Cerrar</button>
+      </div>
+      <div class="modal-body">
+        <p class="hint" style="margin-bottom:10px;">
+          Restaurar crea una nueva versión con los datos seleccionados.
+        </p>
+        <div class="table-wrapper" style="min-height: 200px;">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Versión</th>
+                <th>AAP</th>
+                <th>Description</th>
+                <th>Updated by</th>
+                <th>Updated (UTC)</th>
+                <th style="width: 160px;">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="versionsBody"></tbody>
+          </table>
+        </div>
+        <p id="versionsHint" class="hint"></p>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

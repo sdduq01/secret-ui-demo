@@ -1,0 +1,114 @@
+import os
+import json
+from datetime import datetime
+
+from google.cloud import secretmanager
+
+
+def read_latest_store(project_id: str, secret_id: str) -> dict:
+    client = secretmanager.SecretManagerServiceClient()
+    name = f"projects/{project_id}/secrets/{secret_id}/versions/latest"
+    resp = client.access_secret_version(request={"name": name})
+    raw = resp.payload.data.decode("utf-8") if resp.payload and resp.payload.data else ""
+    if not raw.strip():
+        return {}
+    return json.loads(raw)
+
+
+def safe_dt(s: str) -> str:
+    if not s:
+        return ""
+    # deja limpio ISO -> 'YYYY-MM-DD HH:MM:SS' si viene con T/micros/offset
+    try:
+        s2 = s.replace("Z", "+00:00")
+        dt = datetime.fromisoformat(s2)
+        return dt.strftime("%Y-%m-%d %H:%M:%S")
+    except Exception:
+        return s.replace("T", " ").split(".")[0].split("+")[0]
+
+
+def print_record(rid: str, rec: dict):
+    print(f"ID: {rid}")
+    print(f"  AAP: {rec.get('AAP','')}")
+    print(f"  description: {rec.get('description','')}")
+    print(f"  enabled: {rec.get('enabled', True)}")
+    print(f"  created_by: {rec.get('created_by','')}")
+    print(f"  updated_by: {rec.get('updated_by','')}")
+    print(f"  created_at_utc: {safe_dt(rec.get('created_at_utc',''))}")
+    print(f"  updated_at_utc: {safe_dt(rec.get('updated_at_utc',''))}")
+
+    # Campos sensibles (ojo al mostrarlos en consola)
+    print(f"  user: {rec.get('user','')}")
+    print(f"  password: {rec.get('password','')}")
+
+    # Intentar detectar versionado dentro del registro
+    versions = None
+    if isinstance(rec.get("versions"), list):
+        versions = rec.get("versions")
+        label = "versions"
+    elif isinstance(rec.get("history"), list):
+        versions = rec.get("history")
+        label = "history"
+    else:
+        versions = None
+        label = ""
+
+    if versions is not None:
+        print(f"  {label}: {len(versions)} item(s)")
+        # muestra últimas 5 versiones (o menos)
+        tail = versions[-5:]
+        for v in tail:
+            if not isinstance(v, dict):
+                continue
+            vnum = v.get("version") or v.get("v") or ""
+            v_aap = v.get("AAP", "")
+            v_desc = v.get("description", "")
+            v_by = v.get("updated_by", "") or v.get("by", "")
+            v_at = safe_dt(v.get("updated_at_utc", "") or v.get("at", ""))
+            v_is_current = v.get("is_current", False)
+            print(f"    - v={vnum} current={v_is_current} by={v_by} at={v_at} AAP={v_aap} desc={v_desc}")
+
+    print("-" * 70)
+
+
+def main():
+    project_id = os.environ.get("GOOGLE_CLOUD_PROJECT") or os.environ.get("GCP_PROJECT")
+    secret_id = os.environ.get("SECRET_ID", "etl-credentials-general")
+
+    if not project_id:
+        raise SystemExit(
+            "ERROR: No se detectó GOOGLE_CLOUD_PROJECT.\n"
+            "Ej: export GOOGLE_CLOUD_PROJECT=$(gcloud config get-value project 2>/dev/null)"
+        )
+
+    store = read_latest_store(project_id, secret_id)
+    if not isinstance(store, dict) or not store:
+        print("Store vacío o no es JSON dict.")
+        return
+
+    meta = store.get("meta", {})
+    records = store.get("records", {})
+
+    print(f"Secret: {secret_id}")
+    print(f"Project: {project_id}")
+    print(f"Schema: {meta.get('schema_version','')}")
+    print(f"Store updated_at_utc: {safe_dt(meta.get('updated_at_utc',''))}")
+    print()
+
+    if not isinstance(records, dict) or len(records) == 0:
+        print("No hay registros en 'records'.")
+        return
+
+    print(f"Total records: {len(records)}\n")
+
+    for rid in sorted(records.keys()):
+        rec = records.get(rid) or {}
+        if isinstance(rec, dict):
+            print_record(rid, rec)
+        else:
+            print(f"ID: {rid} -> registro no dict: {type(rec)}")
+            print("-" * 70)
+
+
+if __name__ == "__main__":
+    main()
